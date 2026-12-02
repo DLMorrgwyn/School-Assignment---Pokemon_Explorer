@@ -8,8 +8,8 @@ data class PokemonDetail(
     val height: Int,
     val weight: Int,
     val sprites: PokemonSprites,
-    val types: List<PokemonType>,
-    val abilities: List<PokemonAbility>
+    var types: List<PokemonType>,
+    var abilities: List<PokemonAbility>
 )
 
 data class PokemonSprites(

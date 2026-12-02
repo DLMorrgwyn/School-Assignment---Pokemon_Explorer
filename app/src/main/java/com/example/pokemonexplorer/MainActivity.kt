@@ -1,16 +1,16 @@
 package com.example.pokemonexplorer
 
 import android.os.Bundle
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModelProvider
+import com.example.pokemonexplorer.navigation.PokemonApp
 import com.example.pokemonexplorer.data.repository.PokemonRepository
+import com.example.pokemonexplorer.data.local.database.PokemonDB
+import com.example.pokemonexplorer.ui.components.PokemonNavigation
 import com.example.pokemonexplorer.viewmodel.PokemonViewModel
 import com.example.pokemonexplorer.viewmodel.PokemonViewModelFactory
 import com.example.pokemonexplorer.ui.theme.PokemonExplorerTheme
@@ -20,27 +20,28 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val repository = PokemonRepository()
+        val database = PokemonDB.getDatabase(applicationContext)
+        val repository = PokemonRepository(database.pokemonDAO())
         val factory = PokemonViewModelFactory(repository)
         val viewModel = ViewModelProvider(this, factory)
             .get(PokemonViewModel::class.java)
 
-        //MileStone 1: API demonstration
-        if (savedInstanceState == null) {
-            //viewModel.getPokemonList(20, 0)
-           viewModel.getPokemonDetail(1)
-        }
-
         setContent {
             PokemonExplorerTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Text(
-                       text =" Pokémon Explorer - Milestone 1",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+                PokemonApp(viewModel)
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun PokemonNavigationPreview() {
+    PokemonExplorerTheme {
+        PokemonNavigation(
+            selectedScreen = "explore",
+            onScreenSelected = {}
+        )
     }
 }
 

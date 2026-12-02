@@ -1,8 +1,8 @@
 package com.example.pokemonexplorer.data.remote.api
 
+import com.example.pokemonexplorer.data.remote.model.AbilityDetail
 import com.example.pokemonexplorer.data.remote.model.PokemonDetail
 import com.example.pokemonexplorer.data.remote.model.PokemonListResponse
-import retrofit2.Retrofit
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -18,5 +18,10 @@ interface PokemonApiService {
     suspend fun getPokemonDetail(
         @Path("id") id: Int
     ): PokemonDetail
+
+    @GET("ability/{name}")
+    suspend fun getAbilityDetail(
+        @Path("name") name: String
+    ): AbilityDetail
 }
 
