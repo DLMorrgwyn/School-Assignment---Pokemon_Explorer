@@ -34,7 +34,7 @@ interface PokemonDAO {
     @Query("SELECT abilityDescription FROM ability_description WHERE abilityName = :abilityName")
     suspend fun getAbilityDescription(abilityName: String): String?
     @Transaction
-    suspend fun insertPokemonDetail(detail: PokemonDetail){
+    suspend fun   insertPokemonDetail(detail: PokemonDetail){
         insertPokemon(detail.pokemon)
         insertTypes(detail.types)
         insertAbilities(detail.abilities)

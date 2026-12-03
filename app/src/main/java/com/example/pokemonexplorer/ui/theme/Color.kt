@@ -2,6 +2,7 @@ package com.example.pokemonexplorer.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
+
 // BACKGROUNDS
 val PageBackground = Color(0xFF171A21)
 val NavigationBackground = Color(0xFF20242C)
@@ -30,25 +31,29 @@ val SearchBorderColor = Color(0xFFB8C1D1)
 
 // POKÉMON TYPE COLORS
 
+val TypeBug = Color(0xFFA8B820)
 val TypeNormal = Color(0xFFA8A77A)
 val TypeFire = Color(0xFFEE8130)
 val TypeWater = Color(0xFF6390F0)
 val TypeElectric = Color(0xFFF7D02C)
+val TypeFlying = Color(0xFF96D9D6)
 val TypeGrass = Color(0xFF7AC74C)
 val TypeFighting = Color(0xFFC22E28)
-val TypePoison = Color(0xFFA6B91A)
+val TypePoison = Color(0xFFA33EA1)
 val TypePsychic = Color(0xFFA98FF3)
 val TypeDragon = Color(0xFF6F35FC)
 val TypeDark = Color(0xFF705746)
 val TypeSteel = Color(0xFFB7B7CE)
-val TypeFairy = Color(0xFFD685AD)
+val TypeFairy = Color(0xFFF95587)
 
 fun pokemonTypeColor(type: String): Color {
     return when (type.lowercase()) {
+        "bug" -> TypeBug
         "normal" -> TypeNormal
         "fire" -> TypeFire
         "water" -> TypeWater
         "electric" -> TypeElectric
+        "flying" -> TypeFlying
         "grass" -> TypeGrass
         "fighting" -> TypeFighting
         "poison" -> TypePoison

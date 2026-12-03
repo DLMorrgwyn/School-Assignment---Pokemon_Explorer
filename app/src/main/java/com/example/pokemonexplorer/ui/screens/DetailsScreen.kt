@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -12,8 +13,10 @@ import androidx.compose.material3.MaterialTheme.typography
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.pokemonexplorer.ui.components.*
+import com.example.pokemonexplorer.ui.theme.ImagePanelBackground
 
 @Composable
 fun DetailsScreen(
@@ -22,6 +25,7 @@ fun DetailsScreen(
     images: List<Any>,
     types: List<String>,
     abilities: List<String>,
+    abilityDescriptions: Map<String, String?>,
     height: Int,
     weight: Int,
     isFavorite: Boolean,
@@ -62,13 +66,18 @@ fun DetailsScreen(
             style = typography.labelLarge
         )
 
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(220.dp),
+            color = ImagePanelBackground,
+            shape = RoundedCornerShape(16.dp)
         ) {
-            items(images) { image ->
+            Box(
+                contentAlignment = Alignment.Center
+            ) {
                 PokemonImage(
-                    imageSource = image,
+                    imageSource = images.firstOrNull(),
                     name = name,
                     modifier = Modifier.size(200.dp)
                 )
@@ -129,8 +138,16 @@ fun DetailsScreen(
                 text = ability
                     .replace("-", " ")
                     .replaceFirstChar { it.uppercase() },
-                style = typography.bodyLarge
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
             )
+            abilityDescriptions[ability]?.let { description ->
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+            }
         }
     }
 }

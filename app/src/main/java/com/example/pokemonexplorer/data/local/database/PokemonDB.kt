@@ -37,9 +37,9 @@ abstract class PokemonDB : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     """
-                      CREATE TABLE IF NOT EXISTS ability_descriptions(
+                      CREATE TABLE IF NOT EXISTS ability_description(
                         abilityName TEXT NOT NULL,
-                        abilityDescription TEXT NOT NULL,
+                        abilityDescription TEXT,
                         PRIMARY KEY(abilityName)
                         )
                     """.trimIndent()

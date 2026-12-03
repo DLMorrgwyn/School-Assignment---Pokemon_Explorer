@@ -1,28 +1,27 @@
 package com.example.pokemonexplorer.navigation
 
-import android.util.Log
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
-import com.example.pokemonexplorer.viewmodel.PokemonViewModel
-import com.example.pokemonexplorer.ui.components.PokemonNavigation
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.pokemonexplorer.ui.components.PokemonCard
+import com.example.pokemonexplorer.ui.components.PokemonNavigation
+import com.example.pokemonexplorer.ui.screens.DetailsScreen
 import com.example.pokemonexplorer.ui.screens.ExploreScreen
 import com.example.pokemonexplorer.ui.screens.FavoritesScreen
-import com.example.pokemonexplorer.ui.screens.DetailsScreen
+import com.example.pokemonexplorer.viewmodel.PokemonViewModel
 
 
 @Composable
@@ -74,6 +73,9 @@ fun PokemonApp(viewModel: PokemonViewModel) {
     val savedPokemonDetail by viewModel.savedPokemonDetail
         .collectAsStateWithLifecycle()
 
+    val abilityDescriptions by viewModel.abilityDescriptions
+        .collectAsStateWithLifecycle()
+
     val isLoading by viewModel.isLoading
         .collectAsStateWithLifecycle()
 
@@ -89,6 +91,15 @@ fun PokemonApp(viewModel: PokemonViewModel) {
     LaunchedEffect(Unit) {
         viewModel.loadExplorePokemon()
     }
+    LaunchedEffect(savedPokemonDetail, pokemonDetail) {
+        val abilities = savedPokemonDetail?.abilities
+            ?.map { it.abilityName }
+            ?: pokemonDetail?.abilities
+                ?.map { it.ability.name }
+            ?: emptyList()
+        viewModel.loadAbilityDescriptions(abilities )
+    }
+
     Scaffold(
         bottomBar = {
             if (selectedScreen != "detail") {
@@ -157,10 +168,11 @@ fun PokemonApp(viewModel: PokemonViewModel) {
                         PokemonCard(
                             pokemonID = detail.pokemon.id,
                             name = detail.pokemon.name,
-                            imageSource = detail.images
-                                .firstOrNull {
-                                    it.imageType == "front_default"
-                                }?.imageUrl,
+                            detail.images.firstOrNull {
+                                it.imageType == "front_default"
+                            }?.let {
+                                viewModel.getImageSource(it)
+                            } ,
                             types = detail.types.map { it.typeName },
                             selectedAbility = favoritesSelectedAbility,
                             isFavorite = detail.pokemon.id in favoriteIDs,
@@ -194,9 +206,11 @@ fun PokemonApp(viewModel: PokemonViewModel) {
                             DetailsScreen(
                                 pokemonID = local.pokemon.id,
                                 name = local.pokemon.name,
-                                images = local.images.map { it.imageUrl },
+                                images = local.images.filter { it.imageType == "front_default" }
+                                .map { viewModel.getImageSource(it) },
                                 types = local.types.map { it.typeName },
                                 abilities = local.abilities.map { it.abilityName },
+                                abilityDescriptions = abilityDescriptions,
                                 height = local.pokemon.height,
                                 weight = local.pokemon.weight,
                                 isFavorite = local.pokemon.id in favoriteIDs,
@@ -220,6 +234,7 @@ fun PokemonApp(viewModel: PokemonViewModel) {
                                 images = listOfNotNull(remote.sprites.frontDefault),
                                 types = remote.types.map { it.type.name },
                                 abilities = remote.abilities.map { it.ability.name },
+                                abilityDescriptions = abilityDescriptions,
                                 height = remote.height,
                                 weight = remote.weight,
                                 isFavorite = remote.id in favoriteIDs,

@@ -1,14 +1,15 @@
 package com.example.pokemonexplorer.viewmodel
 
 import android.util.Log
+import java.net.UnknownHostException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.room.util.query
+import com.example.pokemonexplorer.data.local.entity.PokemonImageEntity
 import com.example.pokemonexplorer.data.repository.PokemonRepository
 import com.example.pokemonexplorer.data.remote.model.PokemonSummary
 import com.example.pokemonexplorer.data.remote.model.PokemonDetail as RemoteDetail
 import com.example.pokemonexplorer.data.local.model.PokemonDetail as LocalDetail
-import com.example.pokemonexplorer.data.sample.PokemonSampleData
+import com.example.pokemonexplorer.data.mapper.toLocalDetail
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -19,27 +20,41 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.combine
-import com.example.pokemonexplorer.data.mapper.toLocalDetail
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
+
 
 class PokemonViewModel(
 
     private val repository: PokemonRepository) : ViewModel() {
+
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
     private val _pokemonDetail = MutableStateFlow<RemoteDetail?>(null)
     val pokemonDetail: StateFlow<RemoteDetail?> = _pokemonDetail.asStateFlow()
 
     private val _savedPokemonDetail = MutableStateFlow<LocalDetail?>(null)
     val savedPokemonDetail = _savedPokemonDetail.asStateFlow()
+
     private val _pokemonList = MutableStateFlow<List<PokemonSummary>>(emptyList())
     val pokemonList: StateFlow<List<PokemonSummary>> = _pokemonList.asStateFlow()
+
     private val _explorePokemon = MutableStateFlow<List<RemoteDetail>>(emptyList())
     val explorePokemon = _explorePokemon.asStateFlow()
 
-    val exploreTypes = explorePokemon.map { pokemon ->
+    private var originalExplorePokemon = MutableStateFlow<List<RemoteDetail>>(emptyList())
+
+    private var abilitySearchJob: Job? = null
+
+    private val _abilityDescriptions = MutableStateFlow<Map<String, String>>(emptyMap())
+    val abilityDescriptions = _abilityDescriptions.asStateFlow()
+
+    val exploreTypes = originalExplorePokemon.map { pokemon ->
         pokemon.flatMap { detail ->
             detail.types.map { it.type.name }
         }.distinct().sorted()
@@ -49,7 +64,8 @@ class PokemonViewModel(
         initialValue = emptyList()
     )
 
-    val exploreAbilities = explorePokemon.map { pokemon ->
+
+    val exploreAbilities = originalExplorePokemon.map { pokemon ->
         pokemon.flatMap { detail ->
             detail.abilities.map { it.ability.name }
         }.distinct().sorted()
@@ -58,11 +74,14 @@ class PokemonViewModel(
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = emptyList()
     )
+
     // EXPLORE SEARCH AND FILTER STATE
     private val _exploreSearchQuery = MutableStateFlow("")
     val exploreSearchQuery = _exploreSearchQuery.asStateFlow()
+
     private val _exploreSelectedType = MutableStateFlow<String?>(null)
     val exploreSelectedType = _exploreSelectedType.asStateFlow()
+
     private val _exploreSelectedAbility = MutableStateFlow<String?>(null)
     val exploreSelectedAbility = _exploreSelectedAbility.asStateFlow()
 
@@ -92,9 +111,9 @@ class PokemonViewModel(
             compareBy<RemoteDetail> {
                 it.types.minByOrNull { type -> type.slot }
                     ?.type?.name.orEmpty()
-                }.thenBy {
-                    it.name
-                }
+            }.thenBy {
+                it.name
+            }
         )
     }.stateIn(
         scope = viewModelScope,
@@ -113,9 +132,10 @@ class PokemonViewModel(
                 initialValue = emptyList()
             )
     val favoriteIDs: StateFlow<Set<Int>> = favorites.map { pokemon ->
-        pokemon.map {it.pokemon.id}.toSet()
+        pokemon.map { it.pokemon.id }.toSet()
     }
-        .stateIn( scope = viewModelScope,
+        .stateIn(
+            scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptySet()
         )
@@ -141,6 +161,7 @@ class PokemonViewModel(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
+
     //FAVORITES SEARCH AND FILTER STATE
     private val _favoritesSearchQuery = MutableStateFlow("")
     val favoritesSearchQuery = _favoritesSearchQuery.asStateFlow()
@@ -172,57 +193,98 @@ class PokemonViewModel(
 
             matchesSearch && matchesType && matchesAbility
         }.sortedWith(
-        compareBy<LocalDetail> {
-            it.types.minByOrNull { type -> type.slot }
-                ?.typeName.orEmpty()
-        }.thenBy {
-            it.pokemon.name
-        }
-    )
+            compareBy<LocalDetail> {
+                it.types.minByOrNull { type -> type.slot }
+                    ?.typeName.orEmpty()
+            }.thenBy {
+                it.pokemon.name
+            }
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = emptyList()
     )
+
     companion object {
         private const val TAG = "PokemonExplorer"
     }
     //-------------STATE MANAGEMENT-------------
 
     fun updateExploreSearch(query: String) {
-    _exploreSearchQuery.value = query
+        _exploreSearchQuery.value = query
     }
+
     fun selectExploreType(type: String?) {
         _exploreSelectedType.value = type
     }
+
     fun selectExploreAbility(ability: String?) {
+        abilitySearchJob?.cancel()
+
         _exploreSelectedAbility.value = ability
+
+        abilitySearchJob = viewModelScope.launch {
+
+            _isLoading.value = true
+            _errorMessage.value = null
+
+            try {
+                if (ability == null) {
+                    _explorePokemon.value =
+                        originalExplorePokemon.value
+                } else {
+                    repository.getPokemonByAbility(ability)
+                        .onSuccess { pokemon ->
+                            _explorePokemon.value = pokemon
+                        }
+                        .onFailure { error ->
+                            _errorMessage.value = when (error) {
+                                is java.net.UnknownHostException ->
+                                    "Unable to connect. You can still access your saved Pokémon in Favourites."
+
+                                else -> error.message
+                                    ?: "Unable to load Pokémon."
+                            }
+                        }
+                }
+            } finally {
+                _isLoading.value = false
+            }
+        }
     }
+
 
     fun updateFavoritesSearch(query: String) {
         _favoritesSearchQuery.value = query
     }
+
     fun selectFavoritesType(type: String?) {
         _favoritesSelectedType.value = type
     }
+
     fun selectFavoritesAbility(ability: String?) {
         _favoritesSelectedAbility.value = ability
     }
 
-    //MILESTONE 2: DATABASE DEMO
-    fun insertSamplePokemon() {
+    fun loadAbilityDescriptions(abilities: List<String>) {
         viewModelScope.launch {
-            PokemonSampleData.samplePokemon.forEach { detail ->
-                repository.savePokemon(detail)
-                    .onSuccess {
-                        Log.d(TAG, "Inserted: ${detail.pokemon.name}")
-                    }
-                    .onFailure { error ->
-                        Log.e(TAG, "Insertion failed", error)
-                    }
+            abilities.distinct().forEach { abilityName ->
+
+                if (abilityName !in _abilityDescriptions.value) {
+                    repository.getAbilityEffect(abilityName)
+                        .onSuccess { description ->
+                            if (description != null) {
+                                _abilityDescriptions.update {
+                                    it + (abilityName to description)
+                                }
+                            }
+                        }
+                }
             }
         }
     }
+
     fun toggleFavorite(pokemon: RemoteDetail) {
         viewModelScope.launch {
             repository.pokemonExists(pokemon.id)
@@ -291,15 +353,17 @@ class PokemonViewModel(
             try {
                 repository.getPokemonDetails(limit, offset)
                     .onSuccess { pokemon ->
+                        originalExplorePokemon.value = pokemon
                         _explorePokemon.value = pokemon
                     }
                     .onFailure { error ->
-                        _errorMessage.value =
-                            error.message ?: "Unable to retrieve Pokémon"
+                        _errorMessage.value = when (error) {
+                            is UnknownHostException ->
+                                "Unable to connect. You can still access your saved Pokémon in Favourites."
 
-                        Log.e(TAG, "Unable to load Pokémon", error)
+                            else -> error.message ?: "Unable to load Pokémon."
+                        }
                     }
-                //last resort reset loading state
             } finally {
                 _isLoading.value = false
             }
@@ -355,6 +419,9 @@ class PokemonViewModel(
                 _isLoading.value = false
             }
         }
+    }
+    fun getImageSource(image: PokemonImageEntity): String {
+        return repository.getImageSource(image)
     }
     fun saveLocalFavorite(pokemon: LocalDetail) {
         viewModelScope.launch {

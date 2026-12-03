@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val database = PokemonDB.getDatabase(applicationContext)
-        val repository = PokemonRepository(database.pokemonDAO())
+        val repository = PokemonRepository(database.pokemonDAO(), applicationContext)
         val factory = PokemonViewModelFactory(repository)
         val viewModel = ViewModelProvider(this, factory)
             .get(PokemonViewModel::class.java)

@@ -24,23 +24,8 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import com.example.pokemonexplorer.ui.theme.FavoriteActive
 import com.example.pokemonexplorer.ui.theme.FavoriteInactive
 import com.example.pokemonexplorer.ui.theme.pokemonTypeColor
-import com.example.pokemonexplorer.ui.theme.PokemonExplorerTheme
-import androidx.compose.ui.tooling.preview.Preview
 import com.example.pokemonexplorer.R
-
-/*@Preview(showBackground = true)
-@Composable
-private fun PokemonTypeLabelPreview() {
-    PokemonExplorerTheme {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            PokemonTypeLabel("grass")
-            PokemonTypeLabel("fire")
-            PokemonTypeLabel("water")
-        }
-    }
-}*/
+import java.io.File
 
 @Composable
 fun PokemonImage(
@@ -48,6 +33,14 @@ fun PokemonImage(
     name: String,
     modifier: Modifier = Modifier
 ) {
+    val source = if (
+        imageSource is String && imageSource.startsWith("/")
+    ) {
+        File(imageSource)
+    } else {
+        imageSource
+    }
+
     AsyncImage(
         model = imageSource,
         contentDescription = name,
@@ -117,8 +110,10 @@ fun PokemonTypeLabel (
 
 fun pokemonTypeIcon(type: String): Int? {
     return when (type.lowercase()) {
+        "bug" -> R.drawable.bug
         "normal" -> R.drawable.normal
         "fire" -> R.drawable.fire
+        "flying" -> R.drawable.flying
         "water" -> R.drawable.water
         "electric" -> R.drawable.electric
         "grass" -> R.drawable.grass
